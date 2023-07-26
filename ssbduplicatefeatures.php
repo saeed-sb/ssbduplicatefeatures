@@ -54,40 +54,20 @@ class Ssbduplicatefeatures extends Module
     }
 
     /**
-     * Don't forget to create update methods if needed:
-     * http://doc.prestashop.com/display/PS16/Enabling+the+Auto-Update
-     */
-    public function install()
-    {
-        Configuration::updateValue('SSBDUPLICATEFEATURES_LIVE_MODE', false);
-
-        return parent::install() &&
-            $this->registerHook('header') &&
-            $this->registerHook('displayBackOfficeHeader');
-    }
-
-    public function uninstall()
-    {
-        Configuration::deleteByName('SSBDUPLICATEFEATURES_LIVE_MODE');
-
-        return parent::uninstall();
-    }
-
-    /**
      * Load the configuration form
      */
     public function getContent()
     {
+        $output = '';
+
         /**
          * If values have been submitted in the form, process.
          */
         if (((bool)Tools::isSubmit('submitSsbduplicatefeaturesModule')) == true) {
-            $this->postProcess();
+            $output.= $this->postProcess();
         }
 
         $this->context->smarty->assign('module_dir', $this->_path);
-
-        $output = $this->context->smarty->fetch($this->local_path.'views/templates/admin/configure.tpl');
 
         return $output.$this->renderForm();
     }
@@ -112,7 +92,6 @@ class Ssbduplicatefeatures extends Module
         $helper->token = Tools::getAdminTokenLite('AdminModules');
 
         $helper->tpl_vars = array(
-            'fields_value' => $this->getConfigFormValues(), /* Add values for your inputs */
             'languages' => $this->context->controller->getLanguages(),
             'id_language' => $this->context->language->id,
         );
@@ -128,41 +107,22 @@ class Ssbduplicatefeatures extends Module
         return array(
             'form' => array(
                 'legend' => array(
-                'title' => $this->l('Settings'),
+                'title' => $this->l('Duplicate features'),
                 'icon' => 'icon-cogs',
                 ),
                 'input' => array(
                     array(
-                        'type' => 'switch',
-                        'label' => $this->l('Live mode'),
-                        'name' => 'SSBDUPLICATEFEATURES_LIVE_MODE',
-                        'is_bool' => true,
-                        'desc' => $this->l('Use this module in live mode'),
-                        'values' => array(
-                            array(
-                                'id' => 'active_on',
-                                'value' => true,
-                                'label' => $this->l('Enabled')
-                            ),
-                            array(
-                                'id' => 'active_off',
-                                'value' => false,
-                                'label' => $this->l('Disabled')
-                            )
-                        ),
+                        'col' => 3,
+                        'type' => 'text',
+                        'name' => 'old_id',
+                        'label' => $this->l('Original product ID'),
                     ),
                     array(
                         'col' => 3,
                         'type' => 'text',
-                        'prefix' => '<i class="icon icon-envelope"></i>',
-                        'desc' => $this->l('Enter a valid email address'),
-                        'name' => 'SSBDUPLICATEFEATURES_ACCOUNT_EMAIL',
-                        'label' => $this->l('Email'),
-                    ),
-                    array(
-                        'type' => 'password',
-                        'name' => 'SSBDUPLICATEFEATURES_ACCOUNT_PASSWORD',
-                        'label' => $this->l('Password'),
+                        'desc' => $this->l('Seperate with Comma'),
+                        'name' => 'new_ids',
+                        'label' => $this->l('New'),
                     ),
                 ),
                 'submit' => array(
@@ -173,46 +133,79 @@ class Ssbduplicatefeatures extends Module
     }
 
     /**
-     * Set values for the inputs.
-     */
-    protected function getConfigFormValues()
-    {
-        return array(
-            'SSBDUPLICATEFEATURES_LIVE_MODE' => Configuration::get('SSBDUPLICATEFEATURES_LIVE_MODE', true),
-            'SSBDUPLICATEFEATURES_ACCOUNT_EMAIL' => Configuration::get('SSBDUPLICATEFEATURES_ACCOUNT_EMAIL', 'contact@prestashop.com'),
-            'SSBDUPLICATEFEATURES_ACCOUNT_PASSWORD' => Configuration::get('SSBDUPLICATEFEATURES_ACCOUNT_PASSWORD', null),
-        );
-    }
-
-    /**
      * Save form data.
      */
     protected function postProcess()
     {
-        $form_values = $this->getConfigFormValues();
-
-        foreach (array_keys($form_values) as $key) {
-            Configuration::updateValue($key, Tools::getValue($key));
+        $id_product_old = Tools::getValue('old_id');
+        $ids_product_new = Tools::getValue('new_ids');
+        
+        if ($id_product_old == null) {
+            return $this->displayError($this->l('Original id not set.'));
         }
+        if ($ids_product_new == null) {
+            return $this->displayError($this->l('New ids not set.'));
+        }
+
+        $ids_product_new = explode(",", $ids_product_new);
+        foreach ($ids_product_new as $id_product_new) {
+            $this->duplicateFeatures($id_product_old, $id_product_new);
+        }
+
+        return $this->displayConfirmation($this->l('Features duplicated.'));
     }
 
     /**
-    * Add the CSS & JavaScript files you want to be loaded in the BO.
-    */
-    public function hookDisplayBackOfficeHeader()
-    {
-        if (Tools::getValue('configure') == $this->name) {
-            $this->context->controller->addJS($this->_path.'views/js/back.js');
-            $this->context->controller->addCSS($this->_path.'views/css/back.css');
-        }
-    }
-
-    /**
-     * Add the CSS & JavaScript files you want to be added on the FO.
+     * Duplicate features when duplicating a product.
+     *
+     * @param int $id_product_old Old Product identifier
+     * @param int $id_product_new New Product identifier
+     *
+     * @return bool
      */
-    public function hookHeader()
+    public function duplicateFeatures($id_product_old, $id_product_new)
     {
-        $this->context->controller->addJS($this->_path.'/views/js/front.js');
-        $this->context->controller->addCSS($this->_path.'/views/css/front.css');
+        $return = true;
+
+        $result = Db::getInstance()->executeS('
+        SELECT *
+        FROM `' . _DB_PREFIX_ . 'feature_product`
+        WHERE `id_product` = ' . (int) $id_product_old);
+        foreach ($result as $row) {
+            $result2 = Db::getInstance()->getRow('
+            SELECT *
+            FROM `' . _DB_PREFIX_ . 'feature_value`
+            WHERE `id_feature_value` = ' . (int) $row['id_feature_value']);
+            // Custom feature value, need to duplicate it
+            if ($result2['custom']) {
+                $old_id_feature_value = $result2['id_feature_value'];
+                unset($result2['id_feature_value']);
+                $return &= Db::getInstance()->insert('feature_value', $result2);
+                $max_fv = Db::getInstance()->getRow('
+                    SELECT MAX(`id_feature_value`) AS nb
+                    FROM `' . _DB_PREFIX_ . 'feature_value`');
+                $new_id_feature_value = $max_fv['nb'];
+
+                foreach (Language::getIDs(false) as $id_lang) {
+                    $result3 = Db::getInstance()->getRow('
+                    SELECT *
+                    FROM `' . _DB_PREFIX_ . 'feature_value_lang`
+                    WHERE `id_feature_value` = ' . (int) $old_id_feature_value . '
+                    AND `id_lang` = ' . (int) $id_lang);
+
+                    if ($result3) {
+                        $result3['id_feature_value'] = (int) $new_id_feature_value;
+                        $result3['value'] = pSQL($result3['value']);
+                        $return &= Db::getInstance()->insert('feature_value_lang', $result3);
+                    }
+                }
+                $row['id_feature_value'] = $new_id_feature_value;
+            }
+
+            $row['id_product'] = (int) $id_product_new;
+            $return &= Db::getInstance()->insert('feature_product', $row);
+        }
+
+        return $return;
     }
 }
