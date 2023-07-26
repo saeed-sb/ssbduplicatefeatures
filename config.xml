@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<module>
+	<name>ssbduplicatefeatures</name>
+	<displayName><![CDATA[Duplicate product features]]></displayName>
+	<version><![CDATA[0.1.0]]></version>
+	<description><![CDATA[Duplicate product features]]></description>
+	<author><![CDATA[Saeed Sattar Beglou]]></author>
+	<tab><![CDATA[quick_bulk_update]]></tab>
+	<is_configurable>1</is_configurable>
+	<need_instance>1</need_instance>
+</module>
