@@ -149,10 +149,16 @@ class Ssbduplicatefeatures extends Module
 
         $ids_product_new = explode(",", $ids_product_new);
         foreach ($ids_product_new as $id_product_new) {
+            $this->deleteFeatures($id_product_new);
             $this->duplicateFeatures($id_product_old, $id_product_new);
         }
 
         return $this->displayConfirmation($this->l('Features duplicated.'));
+    }
+
+    public function deleteFeatures($id_product) {
+        $sql = 'DELETE FROM `' . _DB_PREFIX_ . 'feature_product` WHERE `id_product` = ' . $id_product;
+        return Db::getInstance()->execute($sql);
     }
 
     /**
