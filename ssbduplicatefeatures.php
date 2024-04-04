@@ -36,7 +36,7 @@ class Ssbduplicatefeatures extends Module
     {
         $this->name = 'ssbduplicatefeatures';
         $this->tab = 'quick_bulk_update';
-        $this->version = '1.1.0';
+        $this->version = '1.2.0';
         $this->author = 'Saeed Sattar Beglou';
         $this->need_instance = 0;
 	    
@@ -85,7 +85,7 @@ class Ssbduplicatefeatures extends Module
         return array(
             'form' => array(
                 'legend' => array(
-                'title' => $this->l('Duplicate features'),
+                'title' => $this->l('Product Feature Duplication'),
                 'icon' => 'icon-cogs',
                 ),
                 'input' => array(
@@ -104,7 +104,7 @@ class Ssbduplicatefeatures extends Module
                     ),
 	                array(
 		                'type' => 'switch',
-		                'label' => $this->l('Clear features from destination products before duplicate'),
+		                'label' => $this->l('Clear features from destination products before duplicates'),
 		                'name' => 'delete',
 		                'is_bool' => true,
 		                'values' => array(
@@ -136,11 +136,23 @@ class Ssbduplicatefeatures extends Module
         if ($id_product_old == null) {
             return $this->displayError($this->l('Source product id not set.'));
         }
+
         if ($ids_product_new == null) {
             return $this->displayError($this->l('Destination product ids not set.'));
         }
 
-        $ids_product_new = explode(",", $ids_product_new);
+        $invalid_products = array();
+	    foreach ($ids_product_new as $item) {
+	    	$product = new Product($item);
+        	if (!is_object($product)) {
+        		$invalid_products[] = $item;
+	        }
+	    }
+	    if (!empty($invalid_products)) {
+		    return $this->displayError($this->l('Destination product ids not find.'));
+	    }
+
+	    $ids_product_new = explode(",", $ids_product_new);
         foreach ($ids_product_new as $id_product_new) {
         	if (Tools::getValue('delete')) {
 		        $this->deleteFeatures($id_product_new);
