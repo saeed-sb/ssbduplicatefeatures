@@ -36,45 +36,31 @@ class Ssbduplicatefeatures extends Module
     {
         $this->name = 'ssbduplicatefeatures';
         $this->tab = 'quick_bulk_update';
-        $this->version = '0.1.0';
+        $this->version = '1.1.0';
         $this->author = 'Saeed Sattar Beglou';
         $this->need_instance = 0;
-
-        /**
-         * Set $this->bootstrap to true if your module is compliant with bootstrap (PrestaShop 1.6)
-         */
+	    
         $this->bootstrap = true;
 
         parent::__construct();
 
-        $this->displayName = $this->l('Duplicate product features');
-        $this->description = $this->l('Duplicate product features');
+        $this->displayName = $this->l('Product Feature Duplication');
+        $this->description = $this->l('Product Feature Duplication simplifies product management in Prestashop by allowing seamless duplication of product features across multiple products.');
 
         $this->ps_versions_compliancy = array('min' => '1.7', 'max' => _PS_VERSION_);
     }
-
-    /**
-     * Load the configuration form
-     */
+	
     public function getContent()
     {
         $output = '';
-
-        /**
-         * If values have been submitted in the form, process.
-         */
+	    
         if (((bool)Tools::isSubmit('submitSsbduplicatefeaturesModule')) == true) {
             $output.= $this->postProcess();
         }
-
-        $this->context->smarty->assign('module_dir', $this->_path);
-
+	    
         return $output.$this->renderForm();
     }
-
-    /**
-     * Create the form that will be displayed in the configuration of your module.
-     */
+	
     protected function renderForm()
     {
         $helper = new HelperForm();
@@ -91,17 +77,9 @@ class Ssbduplicatefeatures extends Module
             .'&configure='.$this->name.'&tab_module='.$this->tab.'&module_name='.$this->name;
         $helper->token = Tools::getAdminTokenLite('AdminModules');
 
-        $helper->tpl_vars = array(
-            'languages' => $this->context->controller->getLanguages(),
-            'id_language' => $this->context->language->id,
-        );
-
         return $helper->generateForm(array($this->getConfigForm()));
     }
-
-    /**
-     * Create the structure of your form.
-     */
+	
     protected function getConfigForm()
     {
         return array(
@@ -115,15 +93,33 @@ class Ssbduplicatefeatures extends Module
                         'col' => 3,
                         'type' => 'text',
                         'name' => 'old_id',
-                        'label' => $this->l('Original product ID'),
+                        'label' => $this->l('Source product ID'),
                     ),
                     array(
                         'col' => 3,
                         'type' => 'text',
-                        'desc' => $this->l('Seperate with Comma'),
+                        'desc' => $this->l('Separate with Comma'),
                         'name' => 'new_ids',
-                        'label' => $this->l('New'),
+                        'label' => $this->l('Destination products ID'),
                     ),
+	                array(
+		                'type' => 'switch',
+		                'label' => $this->l('Clear features from destination products before duplicate'),
+		                'name' => 'delete',
+		                'is_bool' => true,
+		                'values' => array(
+			                array(
+				                'id' => 'delete_on',
+				                'value' => true,
+				                'label' => $this->l('Yes')
+			                ),
+			                array(
+				                'id' => 'delete_off',
+				                'value' => false,
+				                'label' => $this->l('No')
+			                ),
+		                ),
+	                ),
                 ),
                 'submit' => array(
                     'title' => $this->l('Save'),
@@ -131,25 +127,24 @@ class Ssbduplicatefeatures extends Module
             ),
         );
     }
-
-    /**
-     * Save form data.
-     */
+	
     protected function postProcess()
     {
         $id_product_old = Tools::getValue('old_id');
         $ids_product_new = Tools::getValue('new_ids');
         
         if ($id_product_old == null) {
-            return $this->displayError($this->l('Original id not set.'));
+            return $this->displayError($this->l('Source product id not set.'));
         }
         if ($ids_product_new == null) {
-            return $this->displayError($this->l('New ids not set.'));
+            return $this->displayError($this->l('Destination product ids not set.'));
         }
 
         $ids_product_new = explode(",", $ids_product_new);
         foreach ($ids_product_new as $id_product_new) {
-            $this->deleteFeatures($id_product_new);
+        	if (Tools::getValue('delete')) {
+		        $this->deleteFeatures($id_product_new);
+	        }
             $this->duplicateFeatures($id_product_old, $id_product_new);
         }
 
