@@ -55,7 +55,7 @@ class Ssbduplicatefeatures extends Module
 		$output = '';
 
 		if (((bool)Tools::isSubmit('submitSsbduplicatefeaturesModule')) == true) {
-			$output .= $this->postProcess();
+			$output.= $this->postProcess();
 		}
 
 		return $output.$this->renderForm();
@@ -137,7 +137,7 @@ class Ssbduplicatefeatures extends Module
 			return $this->displayError($this->l('Source product ID not set.'));
 		}
 
-		$ids_product_new = explode(",", $ids_product_new);
+		$ids_product_new = explode(',', $ids_product_new);
 		if ($ids_product_new == null) {
 			return $this->displayError($this->l('Destination product IDs not set.'));
 		}
