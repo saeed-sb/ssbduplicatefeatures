@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<module>
+    <name>ssbduplicatefeatures</name>
+    <displayName><![CDATA[کپی ویژگی‌های محصول]]></displayName>
+    <version><![CDATA[1.1.1]]></version>
+    <description><![CDATA[کپی ویژگی‌های یک محصول روی چند محصول مقصد همراه با پیش‌نمایش و کنترل‌های ایمنی.]]></description>
+    <author><![CDATA[Saeed Sattar Beglou]]></author>
+    <tab><![CDATA[administration]]></tab>
+    <is_configurable>1</is_configurable>
+    <need_instance>0</need_instance>
+    <limited_countries></limited_countries>
+</module>
