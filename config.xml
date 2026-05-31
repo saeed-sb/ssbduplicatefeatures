@@ -1,11 +1,12 @@
 <?xml version="1.0" encoding="UTF-8" ?>
 <module>
-	<name>ssbduplicatefeatures</name>
-	<displayName><![CDATA[Product Feature Duplication]]></displayName>
-	<version><![CDATA[1.2.1]]></version>
-	<description><![CDATA[Product Feature Duplication simplifies product management in Prestashop by allowing seamless duplication of product features across multiple products.]]></description>
-	<author><![CDATA[Saeed Sattar Beglou]]></author>
-	<tab><![CDATA[quick_bulk_update]]></tab>
-	<is_configurable>1</is_configurable>
-	<need_instance>1</need_instance>
+    <name>ssbduplicatefeatures</name>
+    <displayName><![CDATA[Product Feature Copier]]></displayName>
+    <version><![CDATA[1.1.1]]></version>
+    <description><![CDATA[Copy product features from one source product to multiple destination products using product search, preview, and safety checks.]]></description>
+    <author><![CDATA[Saeed Sattar Beglou]]></author>
+    <tab><![CDATA[administration]]></tab>
+    <is_configurable>1</is_configurable>
+    <need_instance>0</need_instance>
+    <limited_countries></limited_countries>
 </module>
