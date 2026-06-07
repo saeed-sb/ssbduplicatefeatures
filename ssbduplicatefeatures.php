@@ -506,11 +506,14 @@ class Ssbduplicatefeatures extends Module
 
     protected function getProductFeatures($idProduct)
     {
+        $idLang = (int) $this->context->language->id;
         $rows = Db::getInstance()->executeS('
-            SELECT `id_feature`, `id_product`, `id_feature_value`
-            FROM `' . _DB_PREFIX_ . 'feature_product`
-            WHERE `id_product` = ' . (int) $idProduct . '
-            ORDER BY `id_feature` ASC, `id_feature_value` ASC'
+            SELECT fp.`id_feature`, fp.`id_product`, fp.`id_feature_value`, fv.`custom`, fvl.`value`
+            FROM `' . _DB_PREFIX_ . 'feature_product` fp
+            LEFT JOIN `' . _DB_PREFIX_ . 'feature_value` fv ON (fv.`id_feature_value` = fp.`id_feature_value`)
+            LEFT JOIN `' . _DB_PREFIX_ . 'feature_value_lang` fvl ON (fvl.`id_feature_value` = fp.`id_feature_value` AND fvl.`id_lang` = ' . $idLang . ')
+            WHERE fp.`id_product` = ' . (int) $idProduct . '
+            ORDER BY fp.`id_feature` ASC, fp.`id_feature_value` ASC'
         );
 
         return is_array($rows) ? $rows : array();
@@ -565,9 +568,18 @@ class Ssbduplicatefeatures extends Module
     protected function hasSameFeatureValue(array $existingFeatures, array $featureRow)
     {
         foreach ($existingFeatures as $existingFeature) {
-            if ((int) $existingFeature['id_feature'] === (int) $featureRow['id_feature']
-                && (int) $existingFeature['id_feature_value'] === (int) $featureRow['id_feature_value']) {
+            if ((int) $existingFeature['id_feature'] !== (int) $featureRow['id_feature']) {
+                continue;
+            }
+
+            if ((int) $existingFeature['id_feature_value'] === (int) $featureRow['id_feature_value']) {
                 return true;
+            }
+
+            if (!empty($existingFeature['custom']) && !empty($featureRow['custom'])) {
+                if ((string) $existingFeature['value'] === (string) $featureRow['value']) {
+                    return true;
+                }
             }
         }
 
@@ -761,7 +773,7 @@ class Ssbduplicatefeatures extends Module
 
     protected function parseCategoryIds($rawValue)
     {
-        $rawValue = trim((string) $rawValue);
+        $rawValue = trim($this->normalizeDigits((string) $rawValue));
         if ($rawValue === '') {
             return array();
         }
@@ -963,7 +975,7 @@ class Ssbduplicatefeatures extends Module
             $langRow = array(
                 'id_feature_value' => $idFeatureValue,
                 'id_lang' => (int) $language['id_lang'],
-                'value' => pSQL($value),
+                'value' => (string) $value,
             );
             if (!Db::getInstance()->insert('feature_value_lang', $langRow)) {
                 throw new Exception($this->buildDbErrorMessage($this->l('Could not save the custom feature value translations.')));
@@ -1244,7 +1256,7 @@ class Ssbduplicatefeatures extends Module
 
     protected function parseManufacturerIds($rawValue)
     {
-        $rawValue = trim((string) $rawValue);
+        $rawValue = trim($this->normalizeDigits((string) $rawValue));
         if ($rawValue === '') {
             return array();
         }
