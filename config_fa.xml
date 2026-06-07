@@ -2,8 +2,8 @@
 <module>
     <name>ssbduplicatefeatures</name>
     <displayName><![CDATA[کپی ویژگی‌های محصول]]></displayName>
-    <version><![CDATA[1.1.1]]></version>
-    <description><![CDATA[کپی ویژگی‌های یک محصول روی چند محصول مقصد همراه با پیش‌نمایش و کنترل‌های ایمنی.]]></description>
+    <version><![CDATA[1.3.1]]></version>
+    <description><![CDATA[کپی ویژگی‌ها بین محصولات و افزودن گروهی ویژگی به محصولات دسته‌بندی‌ها یا برندها همراه با پیش‌نمایش و کنترل‌های ایمنی.]]></description>
     <author><![CDATA[Saeed Sattar Beglou]]></author>
     <tab><![CDATA[administration]]></tab>
     <is_configurable>1</is_configurable>
