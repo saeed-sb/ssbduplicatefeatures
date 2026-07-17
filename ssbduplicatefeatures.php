@@ -25,7 +25,7 @@ class Ssbduplicatefeatures extends Module
     {
         $this->name = 'ssbduplicatefeatures';
         $this->tab = 'administration';
-        $this->version = '1.3.1';
+        $this->version = '1.3.3';
         $this->author = 'Saeed Sattar Beglou';
         $this->need_instance = 0;
         $this->bootstrap = true;
@@ -81,8 +81,15 @@ class Ssbduplicatefeatures extends Module
                 $output .= $this->renderMessages(array($this->l('Please confirm that you have reviewed the warnings before applying changes.')), 'error');
                 $preview = $this->buildPreview($validation['source_id'], $validation['destination_ids'], $values['mode']);
             } else {
-                $result = $this->processDuplication($validation['source_id'], $validation['destination_ids'], $values['mode']);
-                $this->redirectToMainPageWithFlash($result);
+                $selectedProductIds = $this->parseSelectedProductIds('copy_selected_product_ids');
+                $destinationIds = $this->filterProductIdsBySelection($validation['destination_ids'], $selectedProductIds);
+                if (empty($destinationIds)) {
+                    $output .= $this->renderMessages(array($this->l('Select at least one product from the preview before applying changes.')), 'error');
+                    $preview = $this->buildPreview($validation['source_id'], $validation['destination_ids'], $values['mode']);
+                } else {
+                    $result = $this->processDuplication($validation['source_id'], $destinationIds, $values['mode']);
+                    $this->redirectToMainPageWithFlash($result);
+                }
             }
         }
 
@@ -106,8 +113,14 @@ class Ssbduplicatefeatures extends Module
                 $output .= $this->renderMessages(array($this->l('Please confirm that you have reviewed the category preview and warnings before applying changes.')), 'error');
                 $categoryPreview = $this->buildCategoryPreview($validation);
             } else {
-                $result = $this->processCategoryFeatureAddition($validation);
-                $this->redirectToMainPageWithFlash($result);
+                $validation['selected_product_ids'] = $this->parseSelectedProductIds('category_selected_product_ids');
+                if (empty($validation['selected_product_ids'])) {
+                    $output .= $this->renderMessages(array($this->l('Select at least one product from the preview before applying changes.')), 'error');
+                    $categoryPreview = $this->buildCategoryPreview($validation);
+                } else {
+                    $result = $this->processCategoryFeatureAddition($validation);
+                    $this->redirectToMainPageWithFlash($result);
+                }
             }
         }
 
@@ -131,8 +144,14 @@ class Ssbduplicatefeatures extends Module
                 $output .= $this->renderMessages(array($this->l('Please confirm that you have reviewed the brand preview and warnings before applying changes.')), 'error');
                 $brandPreview = $this->buildBrandPreview($validation);
             } else {
-                $result = $this->processBrandFeatureAddition($validation);
-                $this->redirectToMainPageWithFlash($result);
+                $validation['selected_product_ids'] = $this->parseSelectedProductIds('brand_selected_product_ids');
+                if (empty($validation['selected_product_ids'])) {
+                    $output .= $this->renderMessages(array($this->l('Select at least one product from the preview before applying changes.')), 'error');
+                    $brandPreview = $this->buildBrandPreview($validation);
+                } else {
+                    $result = $this->processBrandFeatureAddition($validation);
+                    $this->redirectToMainPageWithFlash($result);
+                }
             }
         }
 
@@ -222,6 +241,60 @@ class Ssbduplicatefeatures extends Module
     protected function getAllowedModes()
     {
         return array(self::MODE_REPLACE_ALL, self::MODE_ADD_MISSING, self::MODE_REPLACE_SOURCE_FEATURES);
+    }
+
+    protected function parseSelectedProductIds($fieldName)
+    {
+        $raw = Tools::getValue($fieldName, array());
+        if (!is_array($raw)) {
+            $raw = explode(',', (string) $raw);
+        }
+
+        $ids = array();
+        foreach ($raw as $idProduct) {
+            $idProduct = (int) $idProduct;
+            if ($idProduct > 0 && !in_array($idProduct, $ids, true)) {
+                $ids[] = $idProduct;
+            }
+        }
+
+        return $ids;
+    }
+
+    protected function filterProductIdsBySelection(array $productIds, array $selectedProductIds)
+    {
+        if (empty($selectedProductIds)) {
+            return array();
+        }
+
+        $selectedMap = array_flip(array_map('intval', $selectedProductIds));
+        $filtered = array();
+        foreach ($productIds as $idProduct) {
+            $idProduct = (int) $idProduct;
+            if (isset($selectedMap[$idProduct]) && !in_array($idProduct, $filtered, true)) {
+                $filtered[] = $idProduct;
+            }
+        }
+
+        return $filtered;
+    }
+
+    protected function filterProductsBySelectedIds(array $products, array $selectedProductIds)
+    {
+        if (empty($selectedProductIds)) {
+            return array();
+        }
+
+        $selectedMap = array_flip(array_map('intval', $selectedProductIds));
+        $filtered = array();
+        foreach ($products as $product) {
+            $idProduct = (int) $product['id_product'];
+            if (isset($selectedMap[$idProduct])) {
+                $filtered[] = $product;
+            }
+        }
+
+        return $filtered;
     }
 
     protected function validateInput(array $values)
@@ -909,6 +982,9 @@ class Ssbduplicatefeatures extends Module
         $warnings = array();
         $success = array();
         $products = $this->getProductsByCategories($validation['category_ids'], $validation['include_subcategories'], $validation['product_filter']);
+        if (!empty($validation['selected_product_ids'])) {
+            $products = $this->filterProductsBySelectedIds($products, $validation['selected_product_ids']);
+        }
         $idFeatureValue = (int) $validation['id_feature_value'];
 
         if ($idFeatureValue <= 0 && $validation['custom_value'] !== '') {
@@ -1391,6 +1467,9 @@ class Ssbduplicatefeatures extends Module
         $warnings = array();
         $success = array();
         $products = $this->getProductsByManufacturers($validation['manufacturer_ids'], $validation['product_filter']);
+        if (!empty($validation['selected_product_ids'])) {
+            $products = $this->filterProductsBySelectedIds($products, $validation['selected_product_ids']);
+        }
         $idFeatureValue = (int) $validation['id_feature_value'];
 
         if ($idFeatureValue <= 0 && $validation['custom_value'] !== '') {
@@ -1595,13 +1674,7 @@ class Ssbduplicatefeatures extends Module
             $html .= '<option value="' . (int) $feature['id_feature'] . '"' . $selected . '>' . $this->escape($feature['name']) . ' (#' . (int) $feature['id_feature'] . ')</option>';
         }
         $html .= '</select>';
-        $html .= '<select name="brand_id_feature_value" id="ssbdf-brand-feature-value" class="form-control ssbdf-spaced"><option value="0" data-feature="0">' . $this->escape($this->l('Select existing value')) . '</option>';
-        foreach ($featureValues as $value) {
-            $selected = (int) $values['id_feature_value'] === (int) $value['id_feature_value'] ? ' selected="selected"' : '';
-            $label = (string) $value['feature_name'] . ' - ' . (string) $value['value'] . ' (#' . (int) $value['id_feature_value'] . ')';
-            $html .= '<option value="' . (int) $value['id_feature_value'] . '" data-feature="' . (int) $value['id_feature'] . '"' . $selected . '>' . $this->escape($label) . '</option>';
-        }
-        $html .= '</select>';
+        $html .= '<select name="brand_id_feature_value" id="ssbdf-brand-feature-value" class="form-control ssbdf-spaced"><option value="0">' . $this->escape($this->l('Select a feature first')) . '</option></select>';
         $html .= '<input type="text" name="brand_custom_value" id="ssbdf-brand-custom-value" class="form-control ssbdf-spaced" value="' . $this->escape($values['custom_value']) . '" placeholder="' . $this->escape($this->l('Or enter custom value')) . '" />';
         $html .= '<p class="help-block">' . $this->escape($this->l('Choose one existing value or enter one custom value. Existing values are filtered after selecting the feature.')) . '</p>';
         $html .= '</div></div>';
@@ -1624,7 +1697,7 @@ class Ssbduplicatefeatures extends Module
             $html .= $this->renderBrandPreview($preview, $values);
         }
         $html .= '</form></div>';
-        $html .= $this->renderBrandSearchScript($ajaxUrl, $selectedManufacturers);
+        $html .= $this->renderBrandSearchScript($ajaxUrl, $selectedManufacturers, $featureValues, (int) $values['id_feature_value']);
         return $html;
     }
 
@@ -1638,20 +1711,24 @@ class Ssbduplicatefeatures extends Module
         $html = '<div class="ssbdf-preview"><h3><i class="icon-list"></i> ' . $this->escape($this->l('Brand preview')) . '</h3>';
         $html .= '<div class="alert alert-info">' . sprintf($this->escape($this->l('Brands: %s. Feature: %s. Value: %s. Matched products: %d. Will update: %d. Will skip: %d.')),
             $this->escape(implode(', ', $preview['manufacturer_names'])), $this->escape($preview['feature_name']), $this->escape($preview['value_name']), (int) $preview['total_products'], (int) $preview['will_update'], (int) $preview['will_skip']) . '</div>';
-        $html .= '<div class="table-responsive"><table class="table ssbdf-table"><thead><tr><th>' . $this->escape($this->l('Product')) . '</th><th>' . $this->escape($this->l('Brand')) . '</th><th>' . $this->escape($this->l('Reference')) . '</th><th>' . $this->escape($this->l('Has feature')) . '</th><th>' . $this->escape($this->l('Action')) . '</th></tr></thead><tbody>';
-        $limit = 200;
+        $html .= '<div class="ssbdf-preview-toolbar"><label><input type="checkbox" class="ssbdf-select-all-products" data-target="brand_selected_product_ids[]" checked="checked" /> ' . $this->escape($this->l('Select all updatable products')) . '</label></div>';
+        $html .= '<div class="table-responsive"><table class="table ssbdf-table"><thead><tr><th class="ssbdf-col-check">' . $this->escape($this->l('Apply')) . '</th><th>' . $this->escape($this->l('Product')) . '</th><th>' . $this->escape($this->l('Brand')) . '</th><th>' . $this->escape($this->l('Reference')) . '</th><th>' . $this->escape($this->l('Has feature')) . '</th><th>' . $this->escape($this->l('Action')) . '</th></tr></thead><tbody>';
+        $limit = 1000000;
         $count = 0;
         foreach ($preview['rows'] as $row) {
             if ($count >= $limit) {
                 break;
             }
-            $html .= '<tr><td><strong>#' . (int) $row['id_product'] . '</strong> - ' . $this->escape($row['name']) . '</td><td>' . $this->escape($row['manufacturer_name']) . '</td><td>' . $this->escape($row['reference']) . '</td><td>' . ($row['has_feature'] ? $this->escape($this->l('Yes')) : $this->escape($this->l('No'))) . '</td><td>' . $this->escape($row['action']) . '</td></tr>';
+            $canApply = $row['action'] !== $this->l('Skip');
+            $checkbox = $canApply ? '<input type="checkbox" class="ssbdf-product-apply-checkbox" name="brand_selected_product_ids[]" value="' . (int) $row['id_product'] . '" checked="checked" />' : '<span class="text-muted">—</span>';
+            $html .= '<tr><td class="ssbdf-col-check">' . $checkbox . '</td><td><strong>#' . (int) $row['id_product'] . '</strong> - ' . $this->escape($row['name']) . '</td><td>' . $this->escape($row['manufacturer_name']) . '</td><td>' . $this->escape($row['reference']) . '</td><td>' . ($row['has_feature'] ? $this->escape($this->l('Yes')) : $this->escape($this->l('No'))) . '</td><td>' . $this->escape($row['action']) . '</td></tr>';
             $count++;
         }
         if (count($preview['rows']) > $limit) {
-            $html .= '<tr><td colspan="5">' . sprintf($this->escape($this->l('Showing first %d products only. All matched products will be processed after confirmation.')), $limit) . '</td></tr>';
+            $html .= '<tr><td colspan="6">' . sprintf($this->escape($this->l('Showing first %d products only.')), $limit) . '</td></tr>';
         }
         $html .= '</tbody></table></div>';
+        $html .= $this->renderProductSelectionScript();
         $html .= '<div class="alert alert-warning ssbdf-confirm-box"><label><input type="checkbox" name="confirm_brand_apply" value="1" /> ' . $this->escape($this->l('I reviewed the brand preview and warnings. Apply these changes now.')) . '</label></div>';
         foreach ($values as $key => $value) {
             $fieldName = $key;
@@ -1672,16 +1749,21 @@ class Ssbduplicatefeatures extends Module
         return $html;
     }
 
-    protected function renderBrandSearchScript($ajaxUrl, array $selectedManufacturers)
+    protected function renderBrandSearchScript($ajaxUrl, array $selectedManufacturers, array $featureValues, $selectedFeatureValue)
     {
         return '<script type="text/javascript">
             (function($) {
                 if (!$) { return; }
                 var ajaxUrl = ' . json_encode($ajaxUrl) . ';
                 var brands = ' . json_encode(array_values($selectedManufacturers)) . ';
+                var featureValues = ' . json_encode(array_values($featureValues)) . ';
+                var selectedFeatureValue = ' . (int) $selectedFeatureValue . ';
                 var textNoResults = ' . json_encode($this->l('No brand found.')) . ';
                 var textSearching = ' . json_encode($this->l('Searching...')) . ';
                 var textNoBrand = ' . json_encode($this->l('No brand selected.')) . ';
+                var textSelectValue = ' . json_encode($this->l('Select existing value')) . ';
+                var textSelectFeatureFirst = ' . json_encode($this->l('Select a feature first')) . ';
+                var textNoValueForFeature = ' . json_encode($this->l('No existing value is available for this feature. You can enter a custom value.')) . ';
                 var timer = null;
                 function escapeHtml(value) { return String(value || "").replace(/[&<>\"\"]/g, function(chr) { return {"&":"&amp;","<":"&lt;",">":"&gt;","\"":"&quot;"}[chr]; }); }
                 function renderBrands() {
@@ -1722,20 +1804,36 @@ class Ssbduplicatefeatures extends Module
                     brands = $.grep(brands, function(brand) { return parseInt(brand.id_manufacturer,10) !== id; });
                     renderBrands();
                 });
-                function filterValues() {
+                function renderFeatureValues() {
+                    var select = $("#ssbdf-brand-feature-value");
                     var idFeature = parseInt($("#ssbdf-brand-feature").val(), 10) || 0;
-                    $("#ssbdf-brand-feature-value option").each(function() {
-                        var optionFeature = parseInt($(this).data("feature"), 10) || 0;
-                        if (optionFeature === 0 || idFeature === 0 || optionFeature === idFeature) { $(this).show(); } else { $(this).hide(); }
-                    });
-                    var selectedFeature = parseInt($("#ssbdf-brand-feature-value option:selected").data("feature"), 10) || 0;
-                    if (selectedFeature > 0 && idFeature > 0 && selectedFeature !== idFeature) { $("#ssbdf-brand-feature-value").val("0"); }
+                    var current = parseInt(select.val(), 10) || selectedFeatureValue || 0;
+                    var html = "<option value=\"0\">" + escapeHtml(idFeature > 0 ? textSelectValue : textSelectFeatureFirst) + "</option>";
+                    var count = 0;
+                    if (idFeature > 0) {
+                        $.each(featureValues, function(_, value) {
+                            if ((parseInt(value.id_feature, 10) || 0) === idFeature) {
+                                count++;
+                                var idValue = parseInt(value.id_feature_value, 10) || 0;
+                                var label = (value.value || "") + " (#" + idValue + ")";
+                                html += "<option value=\"" + idValue + "\"" + (idValue === current ? " selected=\"selected\"" : "") + ">" + escapeHtml(label) + "</option>";
+                            }
+                        });
+                    }
+                    select.html(html);
+                    if (idFeature > 0 && count === 0) {
+                        select.append("<option value=\"0\" disabled=\"disabled\">" + escapeHtml(textNoValueForFeature) + "</option>");
+                    }
+                    if (parseInt(select.val(), 10) > 0) {
+                        $("#ssbdf-brand-custom-value").val("");
+                    }
+                    selectedFeatureValue = parseInt(select.val(), 10) || 0;
                 }
-                $(document).on("change", "#ssbdf-brand-feature", filterValues);
-                $(document).on("input", "#ssbdf-brand-custom-value", function() { if ($.trim($(this).val() || "") !== "") { $("#ssbdf-brand-feature-value").val("0"); } });
-                $(document).on("change", "#ssbdf-brand-feature-value", function() { if (parseInt($(this).val(),10) > 0) { $("#ssbdf-brand-custom-value").val(""); } });
+                $(document).on("change", "#ssbdf-brand-feature", function() { selectedFeatureValue = 0; renderFeatureValues(); });
+                $(document).on("input", "#ssbdf-brand-custom-value", function() { if ($.trim($(this).val() || "") !== "") { selectedFeatureValue = 0; $("#ssbdf-brand-feature-value").val("0"); } });
+                $(document).on("change", "#ssbdf-brand-feature-value", function() { selectedFeatureValue = parseInt($(this).val(),10) || 0; if (selectedFeatureValue > 0) { $("#ssbdf-brand-custom-value").val(""); } });
                 renderBrands();
-                filterValues();
+                renderFeatureValues();
             })(window.jQuery);
         </script>';
     }
@@ -1747,7 +1845,8 @@ class Ssbduplicatefeatures extends Module
         if (is_array($preview)) {
             return $this->renderCategoryReviewForm($values, $preview, $action);
         }
-        $selectedCategories = $this->getSelectedCategoriesData($this->parseCategoryIds($values['category_ids']));
+        $selectedCategoryIds = $this->parseCategoryIds($values['category_ids']);
+        $selectedCategories = $this->getSelectedCategoriesData($selectedCategoryIds);
         $features = $this->getFeatureOptions();
         $featureValues = $this->getFeatureValueOptions();
 
@@ -1758,8 +1857,9 @@ class Ssbduplicatefeatures extends Module
 
         $html .= '<div class="ssbdf-grid">';
         $html .= '<div class="ssbdf-card ssbdf-search-card"><label>' . $this->escape($this->l('Categories')) . '</label>';
-        $html .= '<div class="ssbdf-search-wrap"><input type="text" id="ssbdf-category-search" class="form-control" autocomplete="off" placeholder="' . $this->escape($this->l('Search category by name or ID')) . '" /><div id="ssbdf-category-results" class="ssbdf-results"></div></div>';
-        $html .= '<input type="hidden" name="category_ids" id="ssbdf-category-ids" value="' . $this->escape($values['category_ids']) . '" />';
+        $html .= '<p class="help-block">' . $this->escape($this->l('Select one or more categories from the tree.')) . '</p>';
+        $html .= '<input type="hidden" name="category_ids" id="ssbdf-category-ids" value="' . $this->escape(implode(',', $selectedCategoryIds)) . '" />';
+        $html .= $this->renderCategoryTree($selectedCategoryIds);
         $html .= '<div id="ssbdf-category-selected" class="ssbdf-selected ssbdf-selected-list">';
         if (!empty($selectedCategories)) {
             foreach ($selectedCategories as $category) {
@@ -1779,13 +1879,7 @@ class Ssbduplicatefeatures extends Module
             $html .= '<option value="' . (int) $feature['id_feature'] . '"' . $selected . '>' . $this->escape($feature['name']) . ' (#' . (int) $feature['id_feature'] . ')</option>';
         }
         $html .= '</select>';
-        $html .= '<select name="category_id_feature_value" id="ssbdf-category-feature-value" class="form-control ssbdf-spaced"><option value="0" data-feature="0">' . $this->escape($this->l('Select existing value')) . '</option>';
-        foreach ($featureValues as $value) {
-            $selected = (int) $values['id_feature_value'] === (int) $value['id_feature_value'] ? ' selected="selected"' : '';
-            $label = (string) $value['feature_name'] . ' - ' . (string) $value['value'] . ' (#' . (int) $value['id_feature_value'] . ')';
-            $html .= '<option value="' . (int) $value['id_feature_value'] . '" data-feature="' . (int) $value['id_feature'] . '"' . $selected . '>' . $this->escape($label) . '</option>';
-        }
-        $html .= '</select>';
+        $html .= '<select name="category_id_feature_value" id="ssbdf-category-feature-value" class="form-control ssbdf-spaced"><option value="0">' . $this->escape($this->l('Select a feature first')) . '</option></select>';
         $html .= '<input type="text" name="category_custom_value" id="ssbdf-category-custom-value" class="form-control ssbdf-spaced" value="' . $this->escape($values['custom_value']) . '" placeholder="' . $this->escape($this->l('Or enter custom value')) . '" />';
         $html .= '<p class="help-block">' . $this->escape($this->l('Choose one existing value or enter one custom value. Existing values are filtered after selecting the feature.')) . '</p>';
         $html .= '</div>';
@@ -1809,7 +1903,91 @@ class Ssbduplicatefeatures extends Module
             $html .= $this->renderCategoryPreview($preview, $values);
         }
         $html .= '</form></div>';
-        $html .= $this->renderCategorySearchScript($ajaxUrl, $selectedCategories);
+        $html .= $this->renderCategorySearchScript($selectedCategories, $featureValues, (int) $values['id_feature_value']);
+        return $html;
+    }
+
+    protected function renderCategoryTree(array $selectedCategoryIds)
+    {
+        $children = $this->getCategoryTreeChildren();
+        if (empty($children)) {
+            return '<div class="alert alert-warning">' . $this->escape($this->l('No category found.')) . '</div>';
+        }
+
+        $rootParent = 0;
+        if (empty($children[$rootParent])) {
+            $rootParent = (int) key($children);
+        }
+
+        $html = '<div class="ssbdf-category-tree">';
+        $html .= $this->renderCategoryTreeBranch($rootParent, $children, array_flip($selectedCategoryIds), 0);
+        $html .= '</div>';
+
+        return $html;
+    }
+
+    protected function getCategoryTreeChildren()
+    {
+        $idLang = (int) $this->context->language->id;
+        $idShop = (int) $this->context->shop->id;
+        $shopWhere = Shop::isFeatureActive() ? ' AND cl.`id_shop` = ' . $idShop : '';
+
+        $rows = Db::getInstance()->executeS('
+            SELECT c.`id_category`, c.`id_parent`, c.`level_depth`, cl.`name`
+            FROM `' . _DB_PREFIX_ . 'category` c
+            INNER JOIN `' . _DB_PREFIX_ . 'category_lang` cl ON (cl.`id_category` = c.`id_category` AND cl.`id_lang` = ' . $idLang . $shopWhere . ')
+            ORDER BY c.`nleft` ASC'
+        );
+
+        if (!is_array($rows)) {
+            return array();
+        }
+
+        $children = array();
+        foreach ($rows as $row) {
+            $parentId = (int) $row['id_parent'];
+            if (!isset($children[$parentId])) {
+                $children[$parentId] = array();
+            }
+            $children[$parentId][] = array(
+                'id_category' => (int) $row['id_category'],
+                'id_parent' => $parentId,
+                'level_depth' => (int) $row['level_depth'],
+                'name' => (string) $row['name'],
+            );
+        }
+
+        return $children;
+    }
+
+    protected function renderCategoryTreeBranch($parentId, array $children, array $selectedMap, $level)
+    {
+        if (empty($children[$parentId])) {
+            return '';
+        }
+
+        $html = '<ul class="ssbdf-tree-level ssbdf-tree-level-' . (int) $level . '">';
+        foreach ($children[$parentId] as $category) {
+            $idCategory = (int) $category['id_category'];
+            $hasChildren = !empty($children[$idCategory]);
+            $checked = isset($selectedMap[$idCategory]) ? ' checked="checked"' : '';
+            $html .= '<li class="ssbdf-tree-item' . ($hasChildren ? ' ssbdf-tree-has-children' : '') . '">';
+            $html .= '<div class="ssbdf-tree-row">';
+            if ($hasChildren) {
+                $html .= '<button type="button" class="ssbdf-tree-toggle" aria-label="toggle">−</button>';
+            } else {
+                $html .= '<span class="ssbdf-tree-toggle-placeholder"></span>';
+            }
+            $html .= '<label><input type="checkbox" class="ssbdf-category-checkbox" value="' . $idCategory . '" data-name="' . $this->escape($category['name']) . '"' . $checked . ' /> ';
+            $html .= '<span class="ssbdf-tree-category-name">' . $this->escape($category['name']) . '</span> <span class="ssbdf-tree-category-id">#' . $idCategory . '</span></label>';
+            $html .= '</div>';
+            if ($hasChildren) {
+                $html .= $this->renderCategoryTreeBranch($idCategory, $children, $selectedMap, $level + 1);
+            }
+            $html .= '</li>';
+        }
+        $html .= '</ul>';
+
         return $html;
     }
 
@@ -1840,20 +2018,24 @@ class Ssbduplicatefeatures extends Module
         $html = '<div class="ssbdf-preview"><h3><i class="icon-list"></i> ' . $this->escape($this->l('Category preview')) . '</h3>';
         $html .= '<div class="alert alert-info">' . sprintf($this->escape($this->l('Categories: %s. Feature: %s. Value: %s. Matched products: %d. Will update: %d. Will skip: %d.')),
             $this->escape(implode(', ', $preview['category_names'])), $this->escape($preview['feature_name']), $this->escape($preview['value_name']), (int) $preview['total_products'], (int) $preview['will_update'], (int) $preview['will_skip']) . '</div>';
-        $html .= '<div class="table-responsive"><table class="table ssbdf-table"><thead><tr><th>' . $this->escape($this->l('Product')) . '</th><th>' . $this->escape($this->l('Reference')) . '</th><th>' . $this->escape($this->l('Has feature')) . '</th><th>' . $this->escape($this->l('Action')) . '</th></tr></thead><tbody>';
-        $limit = 200;
+        $html .= '<div class="ssbdf-preview-toolbar"><label><input type="checkbox" class="ssbdf-select-all-products" data-target="category_selected_product_ids[]" checked="checked" /> ' . $this->escape($this->l('Select all updatable products')) . '</label></div>';
+        $html .= '<div class="table-responsive"><table class="table ssbdf-table"><thead><tr><th class="ssbdf-col-check">' . $this->escape($this->l('Apply')) . '</th><th>' . $this->escape($this->l('Product')) . '</th><th>' . $this->escape($this->l('Reference')) . '</th><th>' . $this->escape($this->l('Has feature')) . '</th><th>' . $this->escape($this->l('Action')) . '</th></tr></thead><tbody>';
+        $limit = 1000000;
         $count = 0;
         foreach ($preview['rows'] as $row) {
             if ($count >= $limit) {
                 break;
             }
-            $html .= '<tr><td><strong>#' . (int) $row['id_product'] . '</strong> - ' . $this->escape($row['name']) . '</td><td>' . $this->escape($row['reference']) . '</td><td>' . ($row['has_feature'] ? $this->escape($this->l('Yes')) : $this->escape($this->l('No'))) . '</td><td>' . $this->escape($row['action']) . '</td></tr>';
+            $canApply = $row['action'] !== $this->l('Skip');
+            $checkbox = $canApply ? '<input type="checkbox" class="ssbdf-product-apply-checkbox" name="category_selected_product_ids[]" value="' . (int) $row['id_product'] . '" checked="checked" />' : '<span class="text-muted">—</span>';
+            $html .= '<tr><td class="ssbdf-col-check">' . $checkbox . '</td><td><strong>#' . (int) $row['id_product'] . '</strong> - ' . $this->escape($row['name']) . '</td><td>' . $this->escape($row['reference']) . '</td><td>' . ($row['has_feature'] ? $this->escape($this->l('Yes')) : $this->escape($this->l('No'))) . '</td><td>' . $this->escape($row['action']) . '</td></tr>';
             $count++;
         }
         if (count($preview['rows']) > $limit) {
-            $html .= '<tr><td colspan="4">' . sprintf($this->escape($this->l('Showing first %d products only. All matched products will be processed after confirmation.')), $limit) . '</td></tr>';
+            $html .= '<tr><td colspan="5">' . sprintf($this->escape($this->l('Showing first %d products only.')), $limit) . '</td></tr>';
         }
         $html .= '</tbody></table></div>';
+        $html .= $this->renderProductSelectionScript();
         $html .= '<div class="alert alert-warning ssbdf-confirm-box"><label><input type="checkbox" name="confirm_category_apply" value="1" /> ' . $this->escape($this->l('I reviewed the category preview and warnings. Apply these changes now.')) . '</label></div>';
         foreach ($values as $key => $value) {
             $fieldName = $key;
@@ -1874,19 +2056,33 @@ class Ssbduplicatefeatures extends Module
         return $html;
     }
 
-    protected function renderCategorySearchScript($ajaxUrl, array $selectedCategories)
+    protected function renderCategorySearchScript(array $selectedCategories, array $featureValues, $selectedFeatureValue)
     {
         return '<script type="text/javascript">
             (function($) {
                 if (!$) { return; }
-                var ajaxUrl = ' . json_encode($ajaxUrl) . ';
                 var categories = ' . json_encode(array_values($selectedCategories)) . ';
-                var textNoResults = ' . json_encode($this->l('No category found.')) . ';
-                var textSearching = ' . json_encode($this->l('Searching...')) . ';
+                var featureValues = ' . json_encode(array_values($featureValues)) . ';
+                var selectedFeatureValue = ' . (int) $selectedFeatureValue . ';
                 var textNoCategory = ' . json_encode($this->l('No category selected.')) . ';
-                var timer = null;
-                function escapeHtml(value) { return String(value || "").replace(/[&<>\"\"]/g, function(chr) { return {"&":"&amp;","<":"&lt;",">":"&gt;","\"":"&quot;"}[chr]; }); }
+                var textSelectValue = ' . json_encode($this->l('Select existing value')) . ';
+                var textSelectFeatureFirst = ' . json_encode($this->l('Select a feature first')) . ';
+                var textNoValueForFeature = ' . json_encode($this->l('No existing value is available for this feature. You can enter a custom value.')) . ';
+                function escapeHtml(value) { return String(value || "").replace(/[&<>\"]/g, function(chr) { return {"&":"&amp;","<":"&lt;",">":"&gt;","\"":"&quot;"}[chr]; }); }
+                function normalizeCategoryList() {
+                    var unique = {};
+                    var normalized = [];
+                    $.each(categories, function(_, cat) {
+                        var id = parseInt(cat.id_category, 10) || 0;
+                        if (id > 0 && !unique[id]) {
+                            unique[id] = true;
+                            normalized.push({id_category: id, name: cat.name || ("Category #" + id)});
+                        }
+                    });
+                    categories = normalized;
+                }
                 function renderCategories() {
+                    normalizeCategoryList();
                     var html = "";
                     if (!categories.length) { html = "<span class=\"ssbdf-empty\">" + escapeHtml(textNoCategory) + "</span>"; }
                     $.each(categories, function(_, cat) {
@@ -1894,29 +2090,25 @@ class Ssbduplicatefeatures extends Module
                     });
                     $("#ssbdf-category-selected").html(html);
                     $("#ssbdf-category-ids").val($.map(categories, function(cat) { return parseInt(cat.id_category,10); }).join(","));
+                    $(".ssbdf-category-checkbox").each(function() {
+                        var checkbox = $(this);
+                        var id = parseInt(checkbox.val(), 10) || 0;
+                        var checked = false;
+                        $.each(categories, function(_, cat) { if (parseInt(cat.id_category,10) === id) { checked = true; } });
+                        checkbox.prop("checked", checked);
+                    });
                 }
-                function renderResults(items) {
-                    if (!items || !items.length) { $("#ssbdf-category-results").html("<div class=\"ssbdf-result-empty\">" + escapeHtml(textNoResults) + "</div>").show(); return; }
-                    var html = "";
-                    $.each(items, function(_, cat) { html += "<button type=\"button\" class=\"ssbdf-category-result ssbdf-result\" data-id=\"" + parseInt(cat.id_category,10) + "\" data-name=\"" + escapeHtml(cat.name || "") + "\">#" + parseInt(cat.id_category,10) + " - " + escapeHtml(cat.name || "") + "</button>"; });
-                    $("#ssbdf-category-results").html(html).show();
-                }
-                $(document).on("keyup", "#ssbdf-category-search", function() {
-                    var q = $.trim($(this).val() || "");
-                    clearTimeout(timer);
-                    if (q.length < 2) { $("#ssbdf-category-results").hide().empty(); return; }
-                    timer = setTimeout(function() {
-                        $("#ssbdf-category-results").html("<div class=\"ssbdf-result-empty\">" + escapeHtml(textSearching) + "</div>").show();
-                        $.ajax({url: ajaxUrl, method: "POST", dataType: "json", data: {q:q}, success: function(res){ renderResults(res && res.categories ? res.categories : []); }, error: function(){ renderResults([]); }});
-                    }, 250);
-                });
-                $(document).on("click", ".ssbdf-category-result", function() {
-                    var id = parseInt($(this).data("id"), 10);
-                    var found = false;
-                    $.each(categories, function(_, cat) { if (parseInt(cat.id_category,10) === id) { found = true; } });
-                    if (!found) { categories.push({id_category:id, name:$(this).data("name") || ""}); }
-                    $("#ssbdf-category-search").val("");
-                    $("#ssbdf-category-results").hide().empty();
+                $(document).on("change", ".ssbdf-category-checkbox", function() {
+                    var checkbox = $(this);
+                    var id = parseInt(checkbox.val(), 10) || 0;
+                    if (id <= 0) { return; }
+                    if (checkbox.is(":checked")) {
+                        var found = false;
+                        $.each(categories, function(_, cat) { if (parseInt(cat.id_category,10) === id) { found = true; } });
+                        if (!found) { categories.push({id_category: id, name: checkbox.data("name") || ("Category #" + id)}); }
+                    } else {
+                        categories = $.grep(categories, function(cat) { return parseInt(cat.id_category,10) !== id; });
+                    }
                     renderCategories();
                 });
                 $(document).on("click", ".ssbdf-remove-category", function() {
@@ -1924,20 +2116,41 @@ class Ssbduplicatefeatures extends Module
                     categories = $.grep(categories, function(cat) { return parseInt(cat.id_category,10) !== id; });
                     renderCategories();
                 });
-                function filterValues() {
+                $(document).on("click", ".ssbdf-tree-toggle", function() {
+                    var item = $(this).closest(".ssbdf-tree-item");
+                    item.toggleClass("ssbdf-tree-collapsed");
+                    $(this).text(item.hasClass("ssbdf-tree-collapsed") ? "+" : "−");
+                });
+                function renderFeatureValues() {
+                    var select = $("#ssbdf-category-feature-value");
                     var idFeature = parseInt($("#ssbdf-category-feature").val(), 10) || 0;
-                    $("#ssbdf-category-feature-value option").each(function() {
-                        var optionFeature = parseInt($(this).data("feature"), 10) || 0;
-                        if (optionFeature === 0 || idFeature === 0 || optionFeature === idFeature) { $(this).show(); } else { $(this).hide(); }
-                    });
-                    var selectedFeature = parseInt($("#ssbdf-category-feature-value option:selected").data("feature"), 10) || 0;
-                    if (selectedFeature > 0 && idFeature > 0 && selectedFeature !== idFeature) { $("#ssbdf-category-feature-value").val("0"); }
+                    var current = parseInt(select.val(), 10) || selectedFeatureValue || 0;
+                    var html = "<option value=\"0\">" + escapeHtml(idFeature > 0 ? textSelectValue : textSelectFeatureFirst) + "</option>";
+                    var count = 0;
+                    if (idFeature > 0) {
+                        $.each(featureValues, function(_, value) {
+                            if ((parseInt(value.id_feature, 10) || 0) === idFeature) {
+                                count++;
+                                var idValue = parseInt(value.id_feature_value, 10) || 0;
+                                var label = (value.value || "") + " (#" + idValue + ")";
+                                html += "<option value=\"" + idValue + "\"" + (idValue === current ? " selected=\"selected\"" : "") + ">" + escapeHtml(label) + "</option>";
+                            }
+                        });
+                    }
+                    select.html(html);
+                    if (idFeature > 0 && count === 0) {
+                        select.append("<option value=\"0\" disabled=\"disabled\">" + escapeHtml(textNoValueForFeature) + "</option>");
+                    }
+                    if (parseInt(select.val(), 10) > 0) {
+                        $("#ssbdf-category-custom-value").val("");
+                    }
+                    selectedFeatureValue = parseInt(select.val(), 10) || 0;
                 }
-                $(document).on("change", "#ssbdf-category-feature", filterValues);
-                $(document).on("input", "#ssbdf-category-custom-value", function() { if ($.trim($(this).val() || "") !== "") { $("#ssbdf-category-feature-value").val("0"); } });
-                $(document).on("change", "#ssbdf-category-feature-value", function() { if (parseInt($(this).val(),10) > 0) { $("#ssbdf-category-custom-value").val(""); } });
+                $(document).on("change", "#ssbdf-category-feature", function() { selectedFeatureValue = 0; renderFeatureValues(); });
+                $(document).on("input", "#ssbdf-category-custom-value", function() { if ($.trim($(this).val() || "") !== "") { selectedFeatureValue = 0; $("#ssbdf-category-feature-value").val("0"); } });
+                $(document).on("change", "#ssbdf-category-feature-value", function() { selectedFeatureValue = parseInt($(this).val(),10) || 0; if (selectedFeatureValue > 0) { $("#ssbdf-category-custom-value").val(""); } });
                 renderCategories();
-                filterValues();
+                renderFeatureValues();
             })(window.jQuery);
         </script>';
     }
@@ -2356,8 +2569,10 @@ class Ssbduplicatefeatures extends Module
             (int) $preview['source']['feature_count']
         );
         $html .= '</div>';
+        $html .= '<div class="ssbdf-preview-toolbar"><label><input type="checkbox" class="ssbdf-select-all-products" data-target="copy_selected_product_ids[]" checked="checked" /> ' . $this->escape($this->l('Select all products')) . '</label></div>';
         $html .= '<div class="table-responsive"><table class="table ssbdf-table">';
         $html .= '<thead><tr>';
+        $html .= '<th class="ssbdf-col-check">' . $this->escape($this->l('Apply')) . '</th>';
         $html .= '<th>' . $this->escape($this->l('Destination product')) . '</th>';
         $html .= '<th>' . $this->escape($this->l('Current features')) . '</th>';
         $html .= '<th>' . $this->escape($this->l('Features to delete')) . '</th>';
@@ -2366,6 +2581,7 @@ class Ssbduplicatefeatures extends Module
 
         foreach ($preview['rows'] as $row) {
             $html .= '<tr>';
+            $html .= '<td class="ssbdf-col-check"><input type="checkbox" class="ssbdf-product-apply-checkbox" name="copy_selected_product_ids[]" value="' . (int) $row['id_product'] . '" checked="checked" /></td>';
             $html .= '<td><strong>#' . (int) $row['id_product'] . '</strong> - ' . $this->escape($row['name']) . '</td>';
             $html .= '<td>' . (int) $row['current_count'] . '</td>';
             $html .= '<td>' . (int) $row['delete_count'] . '</td>';
@@ -2374,6 +2590,7 @@ class Ssbduplicatefeatures extends Module
         }
 
         $html .= '</tbody></table></div>';
+        $html .= $this->renderProductSelectionScript();
         $html .= '<div class="alert alert-warning ssbdf-confirm-box">';
         $html .= '<label><input type="checkbox" name="confirm_apply" value="1" /> ';
         $html .= $this->escape($this->l('I reviewed the preview and warnings. Apply these changes now.'));
@@ -2414,6 +2631,27 @@ class Ssbduplicatefeatures extends Module
         return $html;
     }
 
+    protected function renderProductSelectionScript()
+    {
+        return '<script type="text/javascript">
+            (function($) {
+                if (!$) { return; }
+                $(document).off("change.ssbdfSelectAll").on("change.ssbdfSelectAll", ".ssbdf-select-all-products", function() {
+                    var targetName = $(this).data("target");
+                    var checked = $(this).is(":checked");
+                    if (!targetName) { return; }
+                    $("input.ssbdf-product-apply-checkbox[name=\"" + targetName + "\"]").prop("checked", checked);
+                });
+                $(document).off("change.ssbdfProductApply").on("change.ssbdfProductApply", ".ssbdf-product-apply-checkbox", function() {
+                    var name = $(this).attr("name");
+                    var boxes = $("input.ssbdf-product-apply-checkbox[name=\"" + name + "\"]");
+                    var checkedBoxes = boxes.filter(":checked");
+                    $(".ssbdf-select-all-products[data-target=\"" + name + "\"]").prop("checked", boxes.length > 0 && checkedBoxes.length === boxes.length);
+                });
+            })(window.jQuery);
+        </script>';
+    }
+
     protected function renderInlineStyles()
     {
         return '<style>
@@ -2428,6 +2666,16 @@ class Ssbduplicatefeatures extends Module
             .ssbdf-result:hover { background: #f0f7ff; }
             .ssbdf-result-empty { padding: 10px 12px; color: #697783; }
             .ssbdf-selected { margin-top: 12px; min-height: 42px; }
+            .ssbdf-category-tree { max-height: 360px; overflow: auto; background: #fff; border: 1px solid #d6dce4; border-radius: 6px; padding: 8px; }
+            .ssbdf-tree-level { list-style: none; margin: 0; padding-left: 18px; }
+            .ssbdf-tree-level-0 { padding-left: 0; }
+            .ssbdf-tree-row { display: flex; align-items: center; min-height: 30px; border-radius: 4px; padding: 3px 4px; }
+            .ssbdf-tree-row:hover { background: #f0f7ff; }
+            .ssbdf-tree-row label { display: inline-flex; align-items: center; gap: 6px; margin: 0; font-weight: 400; cursor: pointer; }
+            .ssbdf-tree-toggle, .ssbdf-tree-toggle-placeholder { width: 22px; height: 22px; margin-right: 4px; display: inline-flex; align-items: center; justify-content: center; }
+            .ssbdf-tree-toggle { border: 1px solid #bbcddc; border-radius: 3px; background: #fff; color: #2e3a46; line-height: 1; padding: 0; }
+            .ssbdf-tree-collapsed > .ssbdf-tree-level { display: none; }
+            .ssbdf-tree-category-id { color: #8a98a7; font-size: 12px; }
             .ssbdf-selected-product { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 9px 10px; background: #fff; border: 1px solid #d6dce4; border-radius: 5px; margin-bottom: 8px; }
             .ssbdf-selected-main { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
             .ssbdf-reference { display: inline-block; margin-left: 8px; color: #697783; font-size: 12px; }
@@ -2441,6 +2689,9 @@ class Ssbduplicatefeatures extends Module
             .ssbdf-mode-desc { display: block; color: #697783; line-height: 1.45; }
             .ssbdf-actions { margin-top: 16px; text-align: right; }
             .ssbdf-preview { margin-top: 24px; border-top: 1px solid #e5e5e5; padding-top: 18px; }
+            .ssbdf-preview-toolbar { margin: 10px 0 12px; padding: 10px 12px; background: #f8fbff; border: 1px solid #dce8f5; border-radius: 5px; }
+            .ssbdf-preview-toolbar label { margin: 0; font-weight: 700; }
+            .ssbdf-col-check { width: 70px; text-align: center; }
             .ssbdf-table th, .ssbdf-table td { vertical-align: middle !important; }
             .ssbdf-confirm-box label { font-weight: 700; }
             .ssbdf-message-list { margin-bottom: 0; }
