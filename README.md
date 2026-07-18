@@ -17,7 +17,7 @@
 | Requirement | Supported value |
 | --- | --- |
 | PrestaShop | 1.7.0.0 or later |
-| Module version | 1.3.3 |
+| Module version | 1.3.4 |
 | Area | Back Office / Administration |
 | Module name | `ssbduplicatefeatures` |
 
@@ -89,7 +89,7 @@ They also share these conflict modes:
 
 ## Installation
 
-1. Download `ssbduplicatefeatures_v1_3_3.zip` from the [v1.3.3 release](https://github.com/saeed-sb/ssbduplicatefeatures/releases/tag/v1.3.3).
+1. Download `ssbduplicatefeatures_v1_3_4.zip` from the [v1.3.4 release](https://github.com/saeed-sb/ssbduplicatefeatures/releases/tag/v1.3.4).
 2. In PrestaShop Back Office, open **Modules > Module Manager**.
 3. Select **Upload a module** and upload the ZIP file without extracting it.
 4. After installation, select **Configure** to open Product Feature Copier.
@@ -109,10 +109,15 @@ The installable archive must contain the `ssbduplicatefeatures` directory at its
 
 ```text
 ssbduplicatefeatures/
+├── .gitattributes
+├── .gitignore
+├── .htaccess
 ├── README.md
 ├── config.xml
 ├── config_fa.xml
 ├── index.php
+├── logo.gif
+├── logo.png
 ├── ssbduplicatefeatures.php
 └── translations/
     ├── fa.php
@@ -120,6 +125,14 @@ ssbduplicatefeatures/
 ```
 
 ## Release history
+
+### 1.3.4
+
+- Consolidated the complete distributable package with the stabilized `main` implementation.
+- Preserved custom-feature duplicate detection by comparing both feature IDs and translated custom values.
+- Preserved Persian and Arabic digit normalization for product, category, and brand identifiers.
+- Preserved safe custom-value storage without double escaping translated values.
+- Included the complete Persian translation set, standard README, logos, access rules, and repository metadata files.
 
 ### 1.3.3
 
