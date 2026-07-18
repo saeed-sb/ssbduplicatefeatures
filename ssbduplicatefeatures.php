@@ -25,7 +25,7 @@ class Ssbduplicatefeatures extends Module
     {
         $this->name = 'ssbduplicatefeatures';
         $this->tab = 'administration';
-        $this->version = '1.3.3';
+        $this->version = '1.3.4';
         $this->author = 'Saeed Sattar Beglou';
         $this->need_instance = 0;
         $this->bootstrap = true;
