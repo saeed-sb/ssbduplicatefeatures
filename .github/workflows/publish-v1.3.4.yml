@@ -1,0 +1,116 @@
+name: Publish v1.3.4
+
+on:
+  push:
+    branches:
+      - main
+    paths:
+      - .github/workflows/publish-v1.3.4.yml
+
+permissions:
+  contents: write
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Validate module version
+        shell: bash
+        run: |
+          set -euo pipefail
+          grep -Fq "\$this->version = '1.3.4';" ssbduplicatefeatures.php
+          grep -Fq '<version><![CDATA[1.3.4]]></version>' config.xml
+          grep -Fq '<version><![CDATA[1.3.4]]></version>' config_fa.xml
+
+      - name: Build installable archive
+        id: package
+        shell: bash
+        run: |
+          set -euo pipefail
+          package_root="$RUNNER_TEMP/package"
+          module_dir="$package_root/ssbduplicatefeatures"
+          archive="$RUNNER_TEMP/ssbduplicatefeatures_v1_3_4.zip"
+
+          mkdir -p "$module_dir"
+          cp -R -- \
+            .gitattributes \
+            .gitignore \
+            .htaccess \
+            README.md \
+            config.xml \
+            config_fa.xml \
+            index.php \
+            logo.gif \
+            logo.png \
+            ssbduplicatefeatures.php \
+            translations \
+            "$module_dir/"
+
+          (
+            cd "$package_root"
+            zip -q -r "$archive" ssbduplicatefeatures
+          )
+
+          unzip -t "$archive"
+          echo "archive=$archive" >> "$GITHUB_OUTPUT"
+
+      - name: Write release notes
+        shell: bash
+        run: |
+          cat > "$RUNNER_TEMP/release-notes.md" <<'EOF'
+          ## Product Feature Copier 1.3.4
+
+          This stabilization release combines the complete distributable package with all fixes already present on the repository's stabilized `main` branch.
+
+          ### Fixes and improvements
+
+          - Preserved correct duplicate detection for custom feature values.
+          - Preserved Persian and Arabic digit normalization for product, category, and brand identifiers.
+          - Preserved safe storage of custom translated values without double escaping.
+          - Included all current Persian Back Office translations.
+          - Included the complete package assets: standard README, module logos, access rules, and repository metadata files.
+          - Retained per-product selection, select-all controls, locked review screens, category tree selection, and dynamic feature-value filtering.
+
+          ### Installation
+
+          Upload `ssbduplicatefeatures_v1_3_4.zip` in **PrestaShop Back Office > Modules > Module Manager > Upload a module**.
+          EOF
+
+      - name: Create GitHub release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          archive="${{ steps.package.outputs.archive }}"
+
+          if gh release view v1.3.4 >/dev/null 2>&1; then
+            gh release edit v1.3.4 \
+              --title "Product Feature Copier v1.3.4" \
+              --notes-file "$RUNNER_TEMP/release-notes.md"
+            gh release upload v1.3.4 "$archive" --clobber
+          else
+            gh release create v1.3.4 "$archive" \
+              --target "$GITHUB_SHA" \
+              --title "Product Feature Copier v1.3.4" \
+              --notes-file "$RUNNER_TEMP/release-notes.md"
+          fi
+
+      - name: Remove one-time workflow
+        shell: bash
+        run: |
+          set -euo pipefail
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git rm .github/workflows/publish-v1.3.4.yml
+          git commit -m "Remove one-time v1.3.4 release workflow"
+
+          if ! git push origin HEAD:main; then
+            echo "::warning::The release succeeded, but the one-time workflow could not remove itself."
+          fi
