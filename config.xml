@@ -2,7 +2,7 @@
 <module>
     <name>ssbduplicatefeatures</name>
     <displayName><![CDATA[Product Feature Copier]]></displayName>
-    <version><![CDATA[1.3.3]]></version>
+    <version><![CDATA[1.3.4]]></version>
     <description><![CDATA[Copy product features between products and bulk add features to category or brand products with preview and safety checks.]]></description>
     <author><![CDATA[Saeed Sattar Beglou]]></author>
     <tab><![CDATA[administration]]></tab>
