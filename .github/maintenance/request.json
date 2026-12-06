@@ -1,0 +1,16 @@
+{
+  "id": "consolidation-20261206",
+  "branches": [
+    {
+      "name": "codex/update-v1-1-1",
+      "sha": "f582d47d3c9d2f3d373ebc896003b2b2151fff1a"
+    }
+  ],
+  "release": null,
+  "validation": {
+    "php_syntax_files": 4,
+    "php_syntax_failures": 0,
+    "passed_checks": [],
+    "scope": "Isolated fixtures; native CSRF and form tests are read-only. No payment, carrier booking or SMS is used."
+  }
+}
